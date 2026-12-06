@@ -1,6 +1,6 @@
 # piano-stars
 
-**Piano Stars**: a piano practice tracker for an iPad home screen. The player enters the week's practice list from the teacher's note, checks items off on each practice day, and opens a gift box with a sticker after each finished practice. Everything is stored on the device; there are no accounts and nothing is sent anywhere. Built with plain HTML, CSS, and JavaScript, with no build step.
+**Piano Stars**: a piano practice tracker for an iPad home screen. The player enters the week's practice list from the teacher's note, checks items off on each practice day, and opens a gift box with a sticker after each finished practice. Everything is stored on the device, with no accounts. A grown-up can turn on sync, which keeps a copy on the family's own sync service so another device (or the app added again) gets the same practice record. Built with plain HTML, CSS, and JavaScript, with no build step.
 
 **Live:** https://glee-builds.github.io/piano-stars/
 

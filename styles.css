@@ -193,6 +193,13 @@ textarea, .text-input {
   font: inherit; color: var(--ink); background: var(--card); margin-bottom: 14px;
 }
 .text-input { min-height: 54px; }
+
+/* Sync between devices, in the grown-ups area. */
+.sync-heading { font-size: 19px; margin: 24px 0 4px; }
+.sync-code {
+  display: inline-block; font-size: 26px; font-weight: 800; letter-spacing: 0.02em;
+  padding: 8px 16px; border: 2px dashed var(--line); border-radius: 16px; margin: 0 0 12px;
+}
 .preview { margin: 0 0 14px; padding-left: 28px; font-weight: 600; }
 .preview:empty::before { content: "Nothing yet."; color: var(--ink-soft); margin-left: -28px; font-weight: 400; }
 .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }

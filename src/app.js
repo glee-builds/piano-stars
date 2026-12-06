@@ -21,9 +21,27 @@ import { makeBackup, readBackup } from "./backup.js";
 import { MAX_ON_SCENE, MIN_SIZE, MAX_SIZE, addToScene, moveInScene, resizeInScene, removeFromScene, flipInScene, turnInScene } from "./scene.js";
 import { SETS, ALL_STICKERS } from "../data/stickers.js";
 import { load, save } from "./storage.js";
+import { createSync, cleanCode } from "./sync.js";
+import { mergeState, STAMPED } from "./merge.js";
 
 const app = document.getElementById("app");
 let state = load();
+
+// Sync (src/sync.js): off until a grown-up turns it on. Then everything is
+// still saved here first, and a copy is kept the same on every device with the
+// same code, so it also comes back if the home-screen app is deleted.
+const sync = createSync({
+  app: "piano-stars",
+  key: "piano-stars.sync",
+  read: () => state,
+  write: (data) => {
+    save(data);
+    state = load();
+    // Draw again with what came in, unless someone is typing.
+    if (!document.activeElement || !document.activeElement.matches("input, textarea")) render();
+  },
+  merge: mergeState,
+});
 let screen = "home";
 let justOpened = null; // what was inside the gift that was just opened
 let justChecked = null; // the item that was just checked, so its box can pop
@@ -37,9 +55,20 @@ const today = () => dateString(new Date());
 // How many practice days a week to aim for. Set in the grown-ups area.
 const goal = () => state.goal || DEFAULT_GOAL;
 
-function update(changes) {
+// Saves a change here, and sends it to the other devices soon (when sync is
+// on). A choice (the goal, the prize, the scene, a changed list, a holiday
+// switch) also notes when it was changed, so the newest one wins in a sync
+// (src/merge.js). `also` names choices that `changes` doesn't show by itself.
+function update(changes, ...also) {
+  const chosen = [...STAMPED.filter((key) => key in changes), ...also];
+  if (chosen.length) {
+    const stamps = { ...state.stamps };
+    for (const key of chosen) stamps[key] = Date.now();
+    changes = { ...changes, stamps };
+  }
   state = { ...state, ...changes };
   save(state);
+  sync.soon();
 }
 
 function go(name) {
@@ -47,6 +76,9 @@ function go(name) {
     // Leaving for home tidies up anything half-shown on another screen.
     justOpened = null;
     prizeDraft = null;
+    syncNote = "";
+    syncDraft = "";
+    syncOffAsk = false;
     backupNote = "";
     restoreDraft = null;
     practiceOn = null;
@@ -684,9 +716,8 @@ function listScreen() {
       error.textContent = "Add at least one thing to practice.";
       return;
     }
-    update({
-      week: editing ? replaceItems(state.week, texts) : newWeek(texts, today()),
-    });
+    if (editing) update({ week: replaceItems(state.week, texts) }, "list");
+    else update({ week: newWeek(texts, today()) });
     go("home");
   };
 
@@ -833,11 +864,11 @@ function parentScreen() {
       el("p", {}, "A holiday week is skipped by the week streak: it doesn't add to it or end it."),
       week && el("div", { class: "holiday-row" },
         el("span", {}, `This week (from ${shortDate(week.startedOn)})`),
-        toggle("Holiday", Boolean(week.holiday), (on) => { update({ week: { ...state.week, holiday: on } }); render(); })),
+        toggle("Holiday", Boolean(week.holiday), (on) => { update({ week: { ...state.week, holiday: on } }, "holiday"); render(); })),
       recent.map(({ past, index }) => el("div", { class: "holiday-row" },
         el("span", {}, `Week of ${shortDate(past.startedOn)}: ${past.days} practice ${past.days === 1 ? "day" : "days"}`),
         toggle("Holiday", past.holiday, (on) => {
-          update({ history: state.history.map((entry, i) => (i === index ? { ...entry, holiday: on } : entry)) });
+          update({ history: state.history.map((entry, i) => (i === index ? { ...entry, holiday: on } : entry)) }, "holiday");
           render();
         }))),
       !week && recent.length === 0 && el("p", { class: "label" }, "No weeks yet.")
@@ -864,8 +895,87 @@ function parentScreen() {
         }, "main"))
     ),
 
+    syncCard(),
     backupCard(),
   ];
+}
+
+// ---------- Sync between devices ----------
+
+// "just now", "5 minutes ago", "Nov 14 at 3:10 PM".
+function whenText(ms) {
+  const minutes = Math.round((Date.now() - ms) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} ${minutes === 1 ? "minute" : "minutes"} ago`;
+  const then = new Date(ms);
+  const time = then.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  return dateString(then) === today() ? `today at ${time}` : `${shortDate(dateString(then))} at ${time}`;
+}
+
+function syncStatus() {
+  const last = sync.lastSynced();
+  return sync.state() === "syncing" ? "Syncing…"
+    : sync.state() === "offline" ? "Couldn't reach the sync service. It tries again when this device is online."
+    : last ? `Synced ${whenText(last)}.` : "Not synced yet.";
+}
+
+let syncNote = ""; // a short message under the code box
+let syncDraft = ""; // the code being typed in
+let syncOffAsk = false; // "Turn off sync here" was tapped, waiting for a yes
+
+// One code per player. "Turn on sync" makes a new code; the other device types
+// it in. What a device has is added to the synced copy, never replaced.
+function syncCard() {
+  const code = sync.code();
+  if (!code) {
+    const field = el("input", { type: "text", class: "text-input", autocomplete: "off", autocapitalize: "none",
+      autocorrect: "off", spellcheck: "false", placeholder: "four words", "aria-label": "Sync code" });
+    field.value = syncDraft;
+    field.addEventListener("input", () => { syncDraft = field.value; });
+    const useCode = async () => {
+      const typed = cleanCode(field.value);
+      if (!typed) { syncNote = "A sync code is four words, like maple otter cloud river."; render(); return; }
+      syncNote = "Syncing…";
+      render();
+      const result = await sync.turnOn(typed);
+      syncDraft = "";
+      syncNote = result === "offline" ? "Saved, but the sync service couldn't be reached. It tries again when this device is online." : "";
+      if (screen === "parent") render();
+    };
+    return el("section", { class: "card" },
+      el("h2", {}, "Sync between devices"),
+      el("p", {}, "Keep Piano Stars the same on another iPad or phone, and get everything back if the app is ever deleted. The weeks and their lists, stars, stickers, the scene, the goal, and the prize are sent to the family's sync service. No names."),
+      el("div", { class: "row" }, button("Turn on sync", async () => {
+        syncNote = "";
+        await sync.turnOn();
+        if (screen === "parent") render();
+      }, "main")),
+      el("h3", { class: "sync-heading" }, "I have a code from another device"),
+      el("p", { class: "label" }, "What is on this device is added to it, never replaced."),
+      field,
+      el("p", { class: "label", role: "status" }, syncNote),
+      el("div", { class: "row" }, button("Use this code", useCode)));
+  }
+  const words = code.replaceAll("-", " ");
+  return el("section", { class: "card" },
+    el("h2", {}, "Sync between devices"),
+    el("p", {}, "Sync is on. This player's code:"),
+    el("p", { class: "sync-code" }, words),
+    el("p", { class: "label" }, "On the other device, open Grown-ups, then type these four words under \"I have a code from another device\". Keep them in a note: they are the key to this practice record."),
+    el("p", { class: "done-note", role: "status" }, syncStatus()),
+    syncOffAsk
+      ? el("div", {},
+        el("p", {}, "Everything on this device stays, and so does the copy for your other devices. You can turn sync on again with the same code."),
+        el("div", { class: "row" },
+          button("Keep sync on", () => { syncOffAsk = false; render(); }),
+          button("Turn off", () => { syncOffAsk = false; sync.turnOff(); render(); }, "main")))
+      : el("div", { class: "row" },
+        button("Copy the code", (event) => {
+          const btn = event.currentTarget;
+          if (navigator.clipboard) navigator.clipboard.writeText(words).then(() => { btn.textContent = "Copied"; }, () => {});
+        }),
+        button("Sync now", () => sync.syncNow()),
+        button("Turn off sync here", () => { syncOffAsk = true; render(); })));
 }
 
 // ---------- Backup ----------
@@ -896,6 +1006,7 @@ async function saveBackup() {
 function restoreBackup(backup) {
   save(backup.state);
   state = load();
+  sync.soon();
 }
 
 function backupCard() {
@@ -903,6 +1014,7 @@ function backupCard() {
     return el("section", { class: "card gift-card" },
       el("h2", {}, "Replace everything on this device?"),
       el("p", {}, `This backup${restoreDraft.savedOn ? ` from ${shortDate(restoreDraft.savedOn)}` : ""} will replace the checklist, stars, stickers, and past weeks on this device.`),
+      sync.code() && el("p", { class: "label" }, "Sync is on, so the synced copy is then added back to it. To use only the backup, turn sync off first."),
       el("div", { class: "row" },
         button("Keep what's here", () => { restoreDraft = null; render(); }),
         button("Replace with the backup", async () => {
@@ -933,7 +1045,7 @@ function backupCard() {
   });
   return el("section", { class: "card" },
     el("h2", {}, "Backup"),
-    el("p", {}, "Everything is stored only on this device. A backup is one file with the checklist, stars, stickers, and past weeks. Keep it somewhere safe, such as the Files app."),
+    el("p", {}, "Everything is stored on this device (and, with sync on, on the family's sync service). A backup is one file with the checklist, stars, stickers, and past weeks. Keep it somewhere safe, such as the Files app."),
     el("p", { class: "done-note", role: "status" }, backupNote),
     el("div", { class: "row" },
       button("Save a backup", async () => {
@@ -1299,6 +1411,16 @@ function render() {
 }
 
 render();
+
+// Sync when the app opens, when it comes back on screen, and when the
+// connection returns. The status on the grown-ups page follows along.
+sync.onChange(() => {
+  const status = screen === "parent" && sync.code() && app.querySelector('.sync-code ~ [role="status"]');
+  if (status) status.textContent = syncStatus();
+});
+sync.syncNow();
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sync.syncNow(); });
+window.addEventListener("online", () => sync.syncNow());
 
 // Offline: sw.js saves the app's files so it opens without internet.
 if ("serviceWorker" in navigator) {
