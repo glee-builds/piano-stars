@@ -13,7 +13,8 @@
 // tests/offline.test.js fails if one is missing.
 //
 // This only handles the app's own files. Practice data is stored
-// separately on the device and never passes through here.
+// separately on the device and never passes through here, and neither does
+// sync (src/sync.js), which talks to another web address.
 
 // Other apps on this web address keep their own caches under other prefixes.
 const PREFIX = "piano-stars-";
@@ -28,10 +29,12 @@ const FILES = [
   "src/app.js",
   "src/backup.js",
   "src/history.js",
+  "src/merge.js",
   "src/prize.js",
   "src/rewards.js",
   "src/scene.js",
   "src/storage.js",
+  "src/sync.js",
   "src/week.js",
   "data/stickers.js",
   "assets/apple-touch-icon.png",
@@ -78,7 +81,7 @@ async function newestOrSaved(request) {
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
-  // Only this app's own files. (The app makes no other requests anyway.)
+  // Only this app's own files. Sync goes to another web address and is left alone.
   if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
   event.respondWith(newestOrSaved(request));
 });
