@@ -15,7 +15,7 @@ Shared rules for all coding projects are in `../CLAUDE.md`, and they apply here.
 - **Hosting:** GitHub Pages from `main`.
 - **Data:** weeks, checkmarks, stars, and stickers in `localStorage` (key `piano-practice-v1`; never rename it). Optional sync (`src/sync.js`, off until a grown-up turns it on in the grown-ups area; approved 2026-12-06) keeps a copy on the family's own sync service (a Cloudflare Worker in the private `pond-sync` repo, shared with Duck Pond, Lily Pad Leap and Tadpole Tales), keyed by a four-word code. `mergeState` in `src/merge.js` puts two devices' copies together so nothing is lost; a choice rather than progress (goal, prize, scene, backdrop, a changed list, holiday switches) keeps the time it was changed in `stamps` and the newest wins. A new field in the saved data needs a rule there and a test in `tests/merge.test.js`.
 - **Week:** runs from one lesson to the next. A week starts when a new list is entered.
-- **Testing:** Node's built-in test runner (`node --test`). Logic lives in modules that don't touch the page, so it can be tested.
+- **Testing:** Node's built-in test runner (`node --test`). Logic lives in modules that don't touch the page, so it can be tested. `node tests/screens.mjs` (also run on GitHub) goes through every screen in headless Chrome at iPad and phone sizes on a fixed date, by tapping buttons, and fails if one doesn't draw, logs an error, or is wider than the screen. A new screen gets a step there.
 
 ## Design rules
 
@@ -37,6 +37,7 @@ styles.css         all styling
 src/week.js        the week's data and rules (no page code, so it is testable)
 src/rewards.js     the rules for stars, gifts, and stickers (testable)
 src/history.js     past weeks and the week streak (testable)
+src/teacher.js     the "For my teacher" page's numbers for this week (testable)
 src/prize.js       the grown-up-set prize and its progress (testable)
 src/scene.js       the sticker scene: adding, moving, resizing (testable)
 src/backup.js      builds and checks the backup file (testable)
@@ -52,7 +53,7 @@ sw.js              service worker: saves the app's files so it opens offline.
 manifest.webmanifest  name, icon, and colors for the home-screen app
 assets/            app icons. icon.svg is the drawing; the three PNG files are
                    copies of it at fixed sizes (see README)
-tests/             node --test files
+tests/             node --test files; screens.mjs opens every screen in Chrome
 docs/decisions.md  decision history
 ```
 

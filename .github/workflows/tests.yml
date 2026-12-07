@@ -30,3 +30,9 @@ jobs:
 
       - name: Run the tests
         run: node --test
+
+      # Goes through every screen in a real browser (Chrome is already on
+      # GitHub's computers) and checks each one draws, with no errors, at
+      # iPad and phone sizes.
+      - name: Check every screen in a real browser
+        run: node tests/screens.mjs

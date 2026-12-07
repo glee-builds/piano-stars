@@ -61,6 +61,15 @@ test("practice on two devices in the same week is all kept", () => {
   assert.deepEqual(mergeState(ipad, both), both);
 });
 
+test("a sticker keeps its best look from either device: rainbow, then shiny", () => {
+  const a = { ...started, owned: { x: { shiny: true, rainbow: true }, y: { shiny: false } } };
+  const b = { ...started, owned: { x: { shiny: true }, y: { shiny: true } } };
+  for (const both of [mergeState(a, b), mergeState(b, a)]) {
+    assert.deepEqual(both.owned.x, { shiny: true, rainbow: true });
+    assert.deepEqual(both.owned.y, { shiny: true });
+  }
+});
+
 test("checks on the same day from both devices are joined", () => {
   const a = { ...started, week: toggleItem(startDay(started.week, "2026-12-01"), "2026-12-01", 1) };
   const b = { ...started, week: toggleItem(startDay(started.week, "2026-12-01"), "2026-12-01", 3) };

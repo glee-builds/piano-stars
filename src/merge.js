@@ -10,7 +10,8 @@
 //     stays opened, and an extra golden gift is kept.
 //   - A week one device put away ("Start a new week") is put away on both,
 //     with any practice the other device added to it.
-//   - Stickers: every sticker from both (shiny if either is shiny).
+//   - Stickers: every sticker from both, with the better look of the two
+//     (rainbow, then shiny, then plain).
 //   - Stars: the bigger total, plus the stars for any practice only the other
 //     device had.
 //   - Choices rather than progress (the weekly goal, the prize, the scene and
@@ -202,9 +203,10 @@ export function mergeState(theirs, mine) {
   result.lastItems = later > 0 || (later === 0 && isBlank(t.lastItems)) ? m.lastItems : t.lastItems;
 
   // Stickers from both.
+  const rank = (sticker) => (sticker.rainbow ? 2 : sticker.shiny ? 1 : 0);
   const owned = { ...t.owned };
   for (const [id, sticker] of Object.entries(m.owned)) {
-    owned[id] = owned[id] ? (owned[id].shiny || !sticker.shiny ? owned[id] : sticker) : sticker;
+    owned[id] = owned[id] && rank(owned[id]) >= rank(sticker) ? owned[id] : sticker;
   }
   result.owned = owned;
 

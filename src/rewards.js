@@ -5,7 +5,9 @@
 //   - one gift: a "big" gift if every item is checked, otherwise a "small" one
 //   - one extra "golden" gift, once a week, on the practice that reaches the goal
 // A gift holds a sticker the player doesn't have yet. Big and golden gifts
-// hold a shiny one.
+// hold a shiny one. Once the album is full, a gift makes a sticker shiny (a
+// gold glow); once every sticker is shiny, it makes one rainbow (a rainbow
+// edge). Only after every sticker is rainbow does a gift hold extra stars.
 
 import { finishedDayCount } from "./week.js";
 
@@ -65,31 +67,51 @@ export function pickSticker(owned, allStickers, random) {
   return missing[Math.floor(random() * missing.length)];
 }
 
+// What the next gift does, for the album `owned`:
+//   { sticker, look: "new" }      a sticker the player doesn't have yet
+//   { sticker, look: "shiny" }    the album is full: one of them turns shiny
+//   { sticker, look: "rainbow" }  every sticker is shiny: one turns rainbow
+//   null                          every sticker is rainbow
+export function nextGift(owned, allStickers, random) {
+  const sticker = pickSticker(owned, allStickers, random);
+  if (sticker) return { sticker, look: "new" };
+  const plain = allStickers.filter((s) => !owned[s.id].shiny);
+  if (plain.length) return { sticker: plain[Math.floor(random() * plain.length)], look: "shiny" };
+  const notRainbow = allStickers.filter((s) => !owned[s.id].rainbow);
+  if (notRainbow.length) return { sticker: notRainbow[Math.floor(random() * notRainbow.length)], look: "rainbow" };
+  return null;
+}
+
 // Opens one gift. Returns the changed week, album, and stars, plus what was
-// inside: { sticker, shiny } or { sticker: null, bonusStars } when the
-// album is already full.
+// inside: { sticker, shiny, rainbow, look } (look is "new", "shiny" or
+// "rainbow", as in nextGift), or { sticker: null, bonusStars } when every
+// sticker is already rainbow.
 export function openGift(week, owned, stars, date, index, allStickers, random) {
   const day = week.days.find((d) => d.date === date);
   const gift = day.gifts[index];
-  const sticker = pickSticker(owned, allStickers, random);
-  const shiny = gift.kind !== "small";
+  const next = nextGift(owned, allStickers, random);
 
-  const opened = sticker ? { ...gift, stickerId: sticker.id } : { ...gift, empty: true };
+  const opened = !next ? { ...gift, empty: true }
+    : next.look === "new" ? { ...gift, stickerId: next.sticker.id }
+    : { ...gift, stickerId: next.sticker.id, look: next.look };
   const days = week.days.map((d) =>
     d.date === date
       ? { ...d, gifts: d.gifts.map((g, i) => (i === index ? opened : g)) }
       : d
   );
-  if (!sticker) {
+  if (!next) {
     return {
       week: { ...week, days }, owned, stars: stars + ALBUM_FULL_STARS,
       inside: { sticker: null, bonusStars: ALBUM_FULL_STARS },
     };
   }
+  const look = next.look === "new" ? { shiny: gift.kind !== "small" }
+    : next.look === "shiny" ? { shiny: true }
+    : { shiny: true, rainbow: true };
   return {
     week: { ...week, days },
-    owned: { ...owned, [sticker.id]: { shiny } },
+    owned: { ...owned, [next.sticker.id]: look },
     stars,
-    inside: { sticker, shiny },
+    inside: { sticker: next.sticker, ...look, rainbow: Boolean(look.rainbow), look: next.look },
   };
 }

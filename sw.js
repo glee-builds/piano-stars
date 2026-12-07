@@ -35,6 +35,7 @@ const FILES = [
   "src/scene.js",
   "src/storage.js",
   "src/sync.js",
+  "src/teacher.js",
   "src/week.js",
   "data/stickers.js",
   "assets/apple-touch-icon.png",

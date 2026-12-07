@@ -92,6 +92,7 @@ p { margin: 0 0 14px; }
 .tile:active { transform: translateY(2px); box-shadow: 0 2px 0 #d0ccec; }
 .tile-icon { flex: none; width: 50px; height: 50px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 24px; color: #ffffff; background: linear-gradient(160deg, #7a6cf0, var(--main)); }
 .tile-album .tile-icon { background: linear-gradient(160deg, #ffd65c, #f5a31c); color: #4a2c00; }
+.tile-teacher .tile-icon { background: linear-gradient(160deg, #ff9b8a, #e2504c); }
 .tile-scene .tile-icon { background: linear-gradient(160deg, #58d6c4, #1f9b8c); }
 .tile-text { display: flex; flex-direction: column; line-height: 1.250; }
 .tile-text strong { font-size: 1.050em; font-weight: 800; }
@@ -322,3 +323,12 @@ textarea:focus, .text-input:focus, .btn:focus-visible, .box-tap:focus-visible, .
   .mini-star { font-size: 16px; height: 19px; }
   .mark { width: 26px; height: 26px; }
 }
+
+/* For my teacher: plain, larger text, made to be read across a piano bench. */
+.teacher { font-size: 1.100em; }
+.teacher-big { font-size: 1.300em; margin: 4px 0 12px; }
+.teacher-days, .teacher-items { list-style: none; margin: 0; padding: 0; }
+.teacher-days li, .teacher-items li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.teacher-item { font-weight: 700; }
+.teacher-count { flex: none; color: var(--ink-soft); }
+.teacher-none { font-style: italic; }
