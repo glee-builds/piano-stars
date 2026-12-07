@@ -22,6 +22,7 @@ import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, extname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ALL_STICKERS } from "../data/stickers.js";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const SIZES = {
@@ -284,12 +285,43 @@ async function walkPlayed() {
   await tap("Home");
 }
 
+// A full album: every sticker, some shiny, some rainbow, and a gift waiting.
+// The gift makes a sticker shiny, and the album shows all three looks.
+const FULL = {
+  ...PLAYED,
+  week: {
+    ...PLAYED.week,
+    days: [{ ...PLAYED.week.days[0], gifts: [{ kind: "small", stickerId: null }] }],
+  },
+  owned: Object.fromEntries(ALL_STICKERS.map((s, i) => [s.id, { shiny: i % 3 > 0, ...(i % 3 === 2 && { rainbow: true }) }])),
+};
+
+async function walkFullAlbum() {
+  await start(FULL);
+  await tap("Open your gift");
+  await look("a gift with a full album", "A gift");
+  await evaluate(`document.querySelector(".gift-button").click()`);
+  await look("a sticker turns shiny", "");
+  const said = await evaluate(`document.querySelector(".reveal-card .label")?.textContent`);
+  if (said !== "Your sticker is shiny now") problems.push(`${size}, full album: the gift said "${said}"`);
+  await tap("Done");
+  await tap("Stickers");
+  await look("album with rainbow stickers", "Sticker album");
+  const rainbows = await evaluate(`document.querySelectorAll(".sticker-rainbow").length`);
+  if (rainbows !== ALL_STICKERS.filter((s, i) => i % 3 === 2).length) problems.push(`${size}, album: ${rainbows} rainbow stickers drawn`);
+  if (process.env.SHOTS) {
+    const { data } = await page("Page.captureScreenshot", { format: "png" });
+    (await import("node:fs")).writeFileSync(`${process.env.SHOTS}/album-${size.replace(/ /g, "-")}.png`, Buffer.from(data, "base64"));
+  }
+}
+
 for (const [name, viewport] of Object.entries(SIZES)) {
   size = name;
   await page("Emulation.setDeviceMetricsOverride", { ...viewport, deviceScaleFactor: 1, mobile: name === "phone" });
   try {
     await walk();
     await walkPlayed();
+    await walkFullAlbum();
   } catch (error) {
     problems.push(`${size}: ${error.message.split("\n")[0]}`);
   }

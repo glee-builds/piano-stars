@@ -595,6 +595,14 @@ const STICKER_LOOK = `<svg width="0" height="0" aria-hidden="true" style="positi
     <feComposite in="light" in2="SourceAlpha" operator="in" result="gloss"/>
     <feMerge><feMergeNode in="shadow"/><feMergeNode in="cut"/><feMergeNode in="ink"/><feMergeNode in="SourceGraphic"/><feMergeNode in="gloss"/></feMerge>
   </filter>
+  <filter id="edge-shape" x="-25%" y="-25%" width="150%" height="150%">
+    <feMorphology in="SourceAlpha" operator="dilate" radius="5.500" result="edge"/>
+    <feFlood flood-color="#ffffff"/><feComposite in2="edge" operator="in"/>
+  </filter>
+  <linearGradient id="rainbow-edge" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#e5484d"/><stop offset="0.200" stop-color="#f5a524"/><stop offset="0.400" stop-color="#f2d02c"/>
+    <stop offset="0.600" stop-color="#3fb76b"/><stop offset="0.800" stop-color="#3b82f6"/><stop offset="1" stop-color="#8b5cf6"/>
+  </linearGradient>
   <radialGradient id="shine-glow"><stop offset="0.350" stop-color="#ffd257" stop-opacity="0.750"/><stop offset="1" stop-color="#ffd257" stop-opacity="0"/></radialGradient>
 </svg>`;
 document.body.insertAdjacentHTML("beforeend", STICKER_LOOK);
@@ -603,10 +611,17 @@ document.body.insertAdjacentHTML("beforeend", STICKER_LOOK);
 const sparkle = (x, y, r) =>
   `<path class="sparkle" d="M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}z"/>`;
 
-function stickerArt(sticker, shiny) {
-  const art = el("div", { class: `sticker ${shiny ? "sticker-shiny" : ""}` });
+// A rainbow sticker has a rainbow edge that follows its shape, just outside
+// its white border (the sticker's shape made wider, filled with the rainbow).
+let rainbowCount = 0;
+function stickerArt(sticker, shiny, rainbow = false) {
+  const art = el("div", { class: `sticker ${shiny ? "sticker-shiny" : ""} ${rainbow ? "sticker-rainbow" : ""}` });
+  const mask = `rainbow-${++rainbowCount}`;
   art.innerHTML = `<svg viewBox="-6 -6 60 60" aria-hidden="true">`
-    + (shiny ? `<circle class="shine" cx="24" cy="24" r="27"/>` : "")
+    + (rainbow
+      ? `<mask id="${mask}"><g filter="url(#edge-shape)">${sticker.art}</g></mask>`
+        + `<rect x="-6" y="-6" width="60" height="60" fill="url(#rainbow-edge)" mask="url(#${mask})"/>`
+      : shiny ? `<circle class="shine" cx="24" cy="24" r="27"/>` : "")
     + `<g filter="url(#sticker-look)"><g class="art">${sticker.art}</g></g>`
     + (shiny ? sparkle(45, 3, 6) + sparkle(3, 40, 4.5) + sparkle(49, 36, 3) : "")
     + `</svg>`;
@@ -624,17 +639,23 @@ function giftScreen() {
     if (!inside.sticker) {
       return [el("section", { class: "card center" },
         bigStar(),
-        el("h1", {}, "Your album is full"),
-        el("p", {}, `You have every sticker, so this gift holds ${inside.bonusStars} extra stars.`),
+        el("h1", {}, "Every sticker is rainbow"),
+        el("p", {}, `You made every sticker rainbow, so this gift holds ${inside.bonusStars} extra stars.`),
         next)];
     }
     const set = SETS.find((s) => s.stickers.includes(inside.sticker));
     return [el("section", { class: "card center reveal-card" },
       confetti(),
-      el("p", { class: "label" }, inside.shiny ? "New shiny sticker" : "New sticker"),
-      el("div", { class: "reveal" }, stickerArt(inside.sticker, inside.shiny)),
+      el("p", { class: "label" }, {
+        new: inside.shiny ? "New shiny sticker" : "New sticker",
+        shiny: "Your sticker is shiny now",
+        rainbow: "Your sticker is rainbow now",
+      }[inside.look || "new"]),
+      el("div", { class: "reveal" }, stickerArt(inside.sticker, inside.shiny, inside.rainbow)),
       el("h1", {}, inside.sticker.name),
       el("p", {}, `It's in the ${set.name} page of your album.`),
+      inside.look === "shiny" && el("p", {}, "Your album is full, so gifts make your stickers shiny."),
+      inside.look === "rainbow" && el("p", {}, "Every sticker is shiny, so gifts make them rainbow."),
       // The sticker that completes a set also opens that set's scene picture.
       BACKDROPS.filter((entry) => entry.needs === set.id && unlocked(entry)).map((entry) =>
         el("p", { class: "done-note" }, icon("star"), ` You found every ${set.name} sticker. The ${entry.name} picture is now open in My scene.`)),
@@ -674,7 +695,9 @@ function albumScreen() {
       el("div", { class: "top-right" },
         el("span", { class: "star-count", "aria-label": `${state.stars} stars` }, icon("star"), ` ${state.stars}`))
     ),
-    el("p", { class: "label" }, `${have} of ${total} stickers`),
+    el("p", { class: "label" }, `${have} of ${total} stickers`,
+      have === total && ` · ${ALL_STICKERS.filter((st) => state.owned[st.id].shiny).length} shiny`,
+      have === total && ` · ${ALL_STICKERS.filter((st) => state.owned[st.id].rainbow).length} rainbow`),
     SETS.map((set) => {
       const count = set.stickers.filter((s) => state.owned[s.id]).length;
       return el("section", { class: "card" },
@@ -682,7 +705,7 @@ function albumScreen() {
         el("div", { class: "album" }, set.stickers.map((sticker) => {
           const mine = state.owned[sticker.id];
           return mine
-            ? el("div", { class: "slot" }, stickerArt(sticker, mine.shiny),
+            ? el("div", { class: "slot" }, stickerArt(sticker, mine.shiny, mine.rainbow),
                 el("span", { class: "slot-name" }, sticker.name))
             : el("div", { class: "slot slot-empty", role: "img", "aria-label": "Sticker not found yet" },
                 el("div", { class: "sticker sticker-missing" }, el("span", {}, "?")),
@@ -1287,7 +1310,7 @@ function placedSticker(item) {
   const node = el("button", {
     class: `placed ${picked ? "placed-on" : ""}`, type: "button",
     "aria-label": `${sticker.name}${picked ? ", picked" : ""}`, "aria-pressed": String(picked),
-  }, stickerArt(sticker, Boolean(state.owned[item.id] && state.owned[item.id].shiny)));
+  }, stickerArt(sticker, Boolean(state.owned[item.id] && state.owned[item.id].shiny), Boolean(state.owned[item.id] && state.owned[item.id].rainbow)));
   node.style.left = `${item.x}%`;
   node.style.top = `${item.y}%`;
   node.style.width = `${SCENE_WIDTHS[item.size]}%`;
@@ -1396,7 +1419,7 @@ function sceneScreen() {
             change(next);
             window.scrollTo(0, 0);
           },
-        }, stickerArt(sticker, state.owned[sticker.id].shiny))))
+        }, stickerArt(sticker, state.owned[sticker.id].shiny, state.owned[sticker.id].rainbow))))
     ),
   ];
 }

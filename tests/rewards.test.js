@@ -73,13 +73,45 @@ test("opening a gift adds the sticker; big gifts are shiny, small ones are not",
   assert.equal(unopenedGifts(result.week).length, 0);
 });
 
-test("when the album is full a gift gives bonus stars instead", () => {
-  const owned = Object.fromEntries(ALL_STICKERS.map((s) => [s.id, { shiny: false }]));
+test("when the album is full a gift makes a sticker shiny, never one that already is", () => {
+  const owned = Object.fromEntries(ALL_STICKERS.map((s, i) => [s.id, { shiny: i === 0 }]));
   const { week } = awardFinish(weekWith([[1]]), "2026-11-11", 0, 3);
   const result = openGift(week, owned, 7, "2026-11-11", 0, ALL_STICKERS, first);
-  assert.equal(result.inside.sticker, null);
-  assert.equal(result.stars, 7 + ALBUM_FULL_STARS);
+  assert.equal(result.inside.sticker.id, ALL_STICKERS[1].id);
+  assert.equal(result.inside.look, "shiny");
+  assert.deepEqual(result.owned[ALL_STICKERS[1].id], { shiny: true });
+  assert.equal(result.stars, 7);
+  assert.equal(result.week.days[0].gifts[0].look, "shiny");
   assert.equal(unopenedGifts(result.week).length, 0);
+});
+
+test("when every sticker is shiny a gift makes one rainbow, then extra stars once all are", () => {
+  const shiny = Object.fromEntries(ALL_STICKERS.map((s, i) => [s.id, { shiny: true, rainbow: i === 0 }]));
+  const { week } = awardFinish(weekWith([[1]]), "2026-11-11", 0, 3);
+  const result = openGift(week, shiny, 7, "2026-11-11", 0, ALL_STICKERS, first);
+  assert.equal(result.inside.look, "rainbow");
+  assert.deepEqual(result.owned[ALL_STICKERS[1].id], { shiny: true, rainbow: true });
+
+  const rainbow = Object.fromEntries(ALL_STICKERS.map((s) => [s.id, { shiny: true, rainbow: true }]));
+  const last = openGift(week, rainbow, 7, "2026-11-11", 0, ALL_STICKERS, first);
+  assert.equal(last.inside.sticker, null);
+  assert.equal(last.stars, 7 + ALBUM_FULL_STARS);
+  assert.equal(unopenedGifts(last.week).length, 0);
+});
+
+test("a full album lasts: every sticker turns shiny, then rainbow, before gifts are only stars", () => {
+  let owned = {};
+  let gifts = 0;
+  let { week } = awardFinish(weekWith([[1]]), "2026-11-11", 0, 3);
+  for (;;) {
+    const fresh = { ...week, days: week.days.map((d) => ({ ...d, gifts: [{ kind: "small", stickerId: null }] })) };
+    const result = openGift(fresh, owned, 0, "2026-11-11", 0, ALL_STICKERS, Math.random);
+    if (!result.inside.sticker) break;
+    owned = result.owned;
+    gifts++;
+  }
+  assert.equal(gifts, ALL_STICKERS.length * 3);
+  assert.ok(Object.values(owned).every((s) => s.shiny && s.rainbow));
 });
 
 test("sticker data: every set has ten stickers, with unique ids and names", () => {
