@@ -283,6 +283,9 @@ textarea, .text-input {
 .hold-fill { position: absolute; inset: 0; width: 0; background: var(--main-soft); }
 .hold.holding .hold-fill { width: 100%; transition: width 3s linear; }
 .hold-text { position: relative; }
+.refresh-wrap { text-align: center; margin-top: 12px; }
+.refresh { min-height: 48px; padding: 8px 20px; border-radius: 24px; border: 2px solid transparent; background: none; color: var(--ink-soft); font: inherit; font-size: 15px; }
+.refresh:disabled { opacity: 0.7; }
 .stepper { display: flex; align-items: center; gap: 16px; }
 .step-btn { width: 58px; font-size: 26px; padding: 0; }
 .step-value { font-size: 28px; font-weight: 800; min-width: 40px; text-align: center; }
@@ -291,7 +294,7 @@ textarea, .text-input {
 
 /* A clear outline on whatever the keyboard is focused on. */
 textarea:focus, .text-input:focus, .btn:focus-visible, .box-tap:focus-visible, .chip:focus-visible,
-.gift-button:focus-visible, .hold:focus-visible, .tile:focus-visible, .file-label:focus-within { outline: 4px solid var(--main); outline-offset: 2px; }
+.gift-button:focus-visible, .hold:focus-visible, .refresh:focus-visible, .tile:focus-visible, .file-label:focus-within { outline: 4px solid var(--main); outline-offset: 2px; }
 .sky .btn:focus-visible { outline-color: #ffffff; }
 
 @keyframes wiggle { 0%, 60%, 100% { transform: rotate(0); } 70% { transform: rotate(-5deg); } 80% { transform: rotate(5deg); } 90% { transform: rotate(-3deg); } }

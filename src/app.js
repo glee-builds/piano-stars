@@ -151,6 +151,7 @@ function homeScreen() {
       state.history.length > 0 && weeksCard(),
       prizeCard(),
       holdButton(),
+      refreshButton(),
     ];
   }
 
@@ -193,7 +194,28 @@ function homeScreen() {
     ),
     prizeCard(),
     holdButton(),
+    refreshButton(),
   ];
+}
+
+// Refresh, at the bottom of home (the same as Duck Pond, Lily Pad Leap and
+// Tadpole Tales): loads the app again, which gets the newest version when the
+// device is online. With sync on, it first sends this device's changes and
+// takes in the other devices' (a sync gives up after 10 seconds offline).
+// Everything is saved on the device first, so nothing is lost.
+function refreshButton() {
+  const btn = el("button", { class: "refresh", type: "button" }, "↻ Refresh");
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    btn.textContent = "Refreshing…";
+    await sync.syncNow();
+    try {
+      // Ask for the newest service worker too, so the offline copy is up to date.
+      await (await navigator.serviceWorker?.getRegistration())?.update();
+    } catch { /* offline, or no service worker: loading again still works */ }
+    location.replace(location.pathname);
+  });
+  return el("div", { class: "refresh-wrap" }, btn);
 }
 
 // Shown at the top of every screen except home: one tap back to home.
