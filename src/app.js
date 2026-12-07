@@ -23,6 +23,7 @@ import { SETS, ALL_STICKERS } from "../data/stickers.js";
 import { load, save } from "./storage.js";
 import { createSync, cleanCode } from "./sync.js";
 import { mergeState, STAMPED } from "./merge.js";
+import { teacherReport } from "./teacher.js";
 
 const app = document.getElementById("app");
 let state = load();
@@ -120,6 +121,7 @@ function icon(name) {
     album: "M5 5h14v9l-5 5H5zM14 19v-5h5",
     scene: "M4 6h16v12H4zM4 16l5-5 4 4 3-3 4 4",
     lock: "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5z",
+    teacher: "M9 18V6l10-2v12M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3zM19 16a3 3 0 1 1-3-3 3 3 0 0 1 3 3z",
   };
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
@@ -242,7 +244,8 @@ function tiles() {
   return el("nav", { class: "tiles", "aria-label": "Pages" },
     tile("album", "Stickers", `${have} of ${ALL_STICKERS.length}`, "album"),
     tile("scene", "My scene", "Place your stickers", "scene"),
-    tile("history", "History", "Every practice", "history"));
+    tile("history", "History", "Every practice", "history"),
+    state.week && tile("teacher", "For my teacher", "Show it at your lesson", "teacher"));
 }
 
 function goalMessage(done) {
@@ -1424,6 +1427,41 @@ function sceneScreen() {
   ];
 }
 
+// ---------- For my teacher ----------
+
+// This week in one look, to show the teacher at the lesson: how many days,
+// each thing on the list and how many practices it was in, and last week.
+// Only what the player checked, in plain words; no stars or stickers.
+function teacherScreen() {
+  const report = teacherReport(state.week, state.history, goal());
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  return [
+    el("h1", {}, "For my teacher"),
+    el("section", { class: "card teacher" },
+      el("h2", {}, `Practice since ${longDate(report.startedOn)}`),
+      el("p", { class: "teacher-big" },
+        el("strong", {}, plural(report.practiceDays, "practice day")),
+        ` (goal: ${report.goal})`),
+      report.days.length > 0
+        ? el("ul", { class: "teacher-days" }, report.days.map((day) =>
+            el("li", {}, el("span", {}, day.date === today() ? "Today" : longDate(day.date)),
+              el("span", { class: "teacher-count" }, `${day.checked} of ${day.of} checked`))))
+        : el("p", { class: "label" }, "No practices finished yet this week."),
+    ),
+    el("section", { class: "card teacher" },
+      el("h2", {}, "The list"),
+      el("ul", { class: "teacher-items" }, report.items.map((item) =>
+        el("li", {},
+          el("span", { class: "teacher-item" }, item.text),
+          el("span", { class: `teacher-count ${item.days === 0 ? "teacher-none" : ""}` },
+            item.days === 0 ? "not yet" : `in ${plural(item.days, "practice")}`))))
+    ),
+    (report.lastWeek || report.streak > 1) && el("section", { class: "card teacher" },
+      report.lastWeek && el("p", {}, `Last week (from ${shortDate(report.lastWeek.startedOn)}): ${plural(report.lastWeek.days, "practice day")}.`),
+      report.streak > 1 && el("p", {}, `${report.streak} weeks in a row reaching the goal.`)),
+  ];
+}
+
 // ---------- Drawing ----------
 
 const SCREENS = {
@@ -1438,10 +1476,11 @@ const SCREENS = {
   "add-day": addDayScreen,
   scene: sceneScreen,
   parent: parentScreen,
+  teacher: teacherScreen,
 };
 
 function render() {
-  const needsWeek = ["practice", "finished", "new-week", "gift", "add-day"];
+  const needsWeek = ["practice", "finished", "new-week", "gift", "add-day", "teacher"];
   if (!state.week && needsWeek.includes(screen)) screen = "home";
   // A screen is a list of parts. Lists inside it are flattened, and parts
   // that are switched off (false or null) are skipped.

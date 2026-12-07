@@ -245,6 +245,10 @@ async function walk() {
   await look("history, first week", "Practice history");
   await tap("Home");
 
+  await tap("For my teacher");
+  await look("for my teacher, first week", "The list");
+  await tap("Home");
+
   // The grown-ups area opens after holding its button for 3 seconds.
   await evaluate(`document.querySelector(".hold").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }))`);
   await sleep(3200);
@@ -282,6 +286,13 @@ async function walkPlayed() {
   await tap("Home");
   await tap("Stickers");
   await look("album with a sticker", "Sticker album");
+  await tap("Home");
+  await tap("For my teacher");
+  await look("for my teacher, played", "Practice since Tue, Nov 10");
+  if (process.env.SHOTS) {
+    const { data } = await page("Page.captureScreenshot", { format: "png" });
+    (await import("node:fs")).writeFileSync(`${process.env.SHOTS}/teacher-${size.replace(/ /g, "-")}.png`, Buffer.from(data, "base64"));
+  }
   await tap("Home");
 }
 
